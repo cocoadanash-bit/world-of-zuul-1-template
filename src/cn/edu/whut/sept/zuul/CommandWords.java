@@ -1,50 +1,74 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
- * 维护游戏所有合法命令词的字典类。
+ * 维护所有合法命令文本与 {@link CommandWord} 枚举映射关系的字典类。
  *
- * <p>该类集中定义了当前版本支持的全部命令关键字，并提供命令合法性校验与
- * 可用命令列表展示功能，供 {@link Parser} 在解析用户输入时调用。</p>
+ * <p>构造时自动遍历 {@link CommandWord#values()} 注册除 {@link CommandWord#UNKNOWN}
+ * 外的所有有效命令，从而避免命令定义与帮助文本之间的隐性耦合。</p>
  *
  * @author Michael Kölling and David J. Barnes
- * @version 1.0
+ * @version 2.0
  */
 public class CommandWords {
-    /** 保存所有合法命令词的常量数组。 */
-    private static final String[] VALID_COMMANDS = {
-        "go", "quit", "help"
-    };
+    /** 存储“用户输入字符串 -> 命令词枚举”的有序映射表。 */
+    private final Map<String, CommandWord> validCommands;
 
     /**
-     * 构造命令词管理器实例。
+     * 构造命令词字典并自动注册所有合法命令。
      */
     public CommandWords() {
-        // 当前版本命令词为静态常量数组，无需额外初始化操作
+        validCommands = new LinkedHashMap<>();
+        for (CommandWord command : CommandWord.values()) {
+            if (command != CommandWord.UNKNOWN) {
+                validCommands.put(command.toString(), command);
+            }
+        }
+    }
+
+    /**
+     * 根据用户输入字符串查找对应的 {@link CommandWord} 枚举值。
+     *
+     * @param commandWord 用户输入的命令关键字
+     * @return 匹配到的 {@link CommandWord}；若未匹配则返回 {@link CommandWord#UNKNOWN}
+     */
+    public CommandWord getCommandWord(String commandWord) {
+        if (commandWord == null) {
+            return CommandWord.UNKNOWN;
+        }
+        CommandWord command = validCommands.get(commandWord.toLowerCase());
+        return (command != null) ? command : CommandWord.UNKNOWN;
     }
 
     /**
      * 检查给定字符串是否为合法的游戏命令词。
      *
      * @param aString 待校验的命令词字符串
-     * @return 如果该字符串属于合法命令词则返回 {@code true}，否则返回 {@code false}
+     * @return 若属于合法命令词则返回 {@code true}，否则返回 {@code false}
      */
     public boolean isCommand(String aString) {
-        // 顺序比对合法命令表
-        for (int i = 0; i < VALID_COMMANDS.length; i++) {
-            if (VALID_COMMANDS[i].equals(aString)) {
-                return true;
-            }
-        }
-        return false;
+        return aString != null && validCommands.containsKey(aString.toLowerCase());
     }
 
     /**
-     * 将当前支持的所有合法命令词打印输出到标准输出流。
+     * 生成包含所有合法命令词的格式化字符串，供帮助界面展示使用。
+     *
+     * @return 以双空格分隔的所有合法命令词字符串
+     */
+    public String getCommandList() {
+        StringBuilder builder = new StringBuilder();
+        for (String command : validCommands.keySet()) {
+            builder.append(command).append("  ");
+        }
+        return builder.toString().trim();
+    }
+
+    /**
+     * 将所有合法命令词输出到标准输出流。
      */
     public void showAll() {
-        for (String command : VALID_COMMANDS) {
-            System.out.print(command + "  ");
-        }
-        System.out.println();
+        System.out.println(getCommandList());
     }
 }
