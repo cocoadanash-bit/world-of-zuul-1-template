@@ -3,6 +3,7 @@ package cn.edu.whut.sept.zuul;
 import cn.edu.whut.sept.zuul.command.CommandHandler;
 import cn.edu.whut.sept.zuul.command.GoCommand;
 import cn.edu.whut.sept.zuul.command.HelpCommand;
+import cn.edu.whut.sept.zuul.command.LookCommand;
 import cn.edu.whut.sept.zuul.command.QuitCommand;
 
 import java.util.EnumMap;
@@ -11,12 +12,11 @@ import java.util.Map;
 /**
  * “World of Zuul”应用程序的主控类。
  *
- * <p>本版本通过引入 {@link CommandWord} 枚举与基于 {@link CommandHandler} 的命令注册表，
- * 消除了 {@link #processCommand(Command)} 中冗长的 {@code if-else} 分支判断，
- * 使命令分发逻辑模块化、可扩展。</p>
+ * <p>本版本在命令模式重构基础上引入 {@link Item} 物品系统与 {@code look} 指令，
+ * 支持房间存放任意数量物品并展示物品详情。</p>
  *
  * @author Michael Kölling and David J. Barnes
- * @version 2.0
+ * @version 3.0
  */
 public class Game {
     /** 用于读取和解析用户终端输入的解析器。 */
@@ -29,7 +29,7 @@ public class Game {
     private Room currentRoom;
 
     /**
-     * 创建游戏实例，初始化房间地图、命令解析器与命令处理器注册表。
+     * 创建游戏实例，初始化房间地图、物品布置、命令解析器与命令处理器注册表。
      */
     public Game() {
         this.parser = new Parser();
@@ -40,18 +40,16 @@ public class Game {
 
     /**
      * 注册当前版本支持的全部命令处理器。
-     *
-     * <p>后续扩展新指令时，只需在此处注册新的 {@link CommandHandler} 实现，
-     * 无需改动 {@link #processCommand(Command)} 的核心分发逻辑。</p>
      */
     private void registerCommands() {
         commandHandlers.put(CommandWord.HELP, new HelpCommand());
         commandHandlers.put(CommandWord.GO, new GoCommand());
+        commandHandlers.put(CommandWord.LOOK, new LookCommand());
         commandHandlers.put(CommandWord.QUIT, new QuitCommand());
     }
 
     /**
-     * 创建所有房间对象并连接各房间出口，构建初始游戏迷宫。
+     * 创建所有房间对象、连接各房间出口并在房间内布置初始物品。
      */
     private void createRooms() {
         Room outside = new Room("outside the main entrance of the university");
@@ -60,6 +58,7 @@ public class Game {
         Room lab = new Room("in a computing lab");
         Room office = new Room("in the computing admin office");
 
+        // 初始化房间出口
         outside.setExit("east", theater);
         outside.setExit("south", lab);
         outside.setExit("west", pub);
@@ -71,6 +70,14 @@ public class Game {
         lab.setExit("east", office);
 
         office.setExit("west", lab);
+
+        // 为各房间布置可交互物品
+        outside.addItem(new Item("map", "a weathered campus map", 100));
+        theater.addItem(new Item("notebook", "a thick software engineering notebook", 450));
+        pub.addItem(new Item("mug", "a heavy ceramic coffee mug", 350));
+        lab.addItem(new Item("usb", "a silver USB flash drive", 50));
+        lab.addItem(new Item("manual", "a Java programming manual", 800));
+        office.addItem(new Item("key", "a brass master key", 80));
 
         currentRoom = outside;
     }

@@ -4,15 +4,16 @@ package cn.edu.whut.sept.zuul;
  * 定义游戏支持的所有命令词枚举。
  *
  * <p>通过将命令关键字与对应的用户输入字符串绑定在枚举中，使游戏核心逻辑与
- * 具体自然语言文本解耦；未来修改命令语言或新增命令时，只需调整枚举定义与注册表，
- * 无需修改主控分发流程。</p>
+ * 具体自然语言文本解耦；新增命令时只需在此添加枚举项并在 {@link Game} 中注册对应处理器。</p>
  *
  * @author Michael Kölling and David J. Barnes
- * @version 2.0
+ * @version 3.0
  */
 public enum CommandWord {
     /** 向指定方向移动。 */
     GO("go"),
+    /** 查看当前房间的详细信息及所有物品。 */
+    LOOK("look"),
     /** 退出当前游戏。 */
     QUIT("quit"),
     /** 查看帮助信息与可用命令列表。 */
