@@ -2,20 +2,22 @@ package cn.edu.whut.sept.zuul.command;
 
 import cn.edu.whut.sept.zuul.Command;
 import cn.edu.whut.sept.zuul.Game;
+import cn.edu.whut.sept.zuul.Player;
 import cn.edu.whut.sept.zuul.Room;
+import cn.edu.whut.sept.zuul.TransporterRoom;
 
 /**
  * 处理 {@code go} 移动指令的命令处理器。
  *
- * <p>根据命令第二参数指定的方向尝试进入相邻房间；若方向缺失或不存在对应出口，
- * 则输出相应的提示信息。</p>
+ * <p>根据方向参数移动玩家至相邻房间并记录移动历史；若目标房间为
+ * {@link TransporterRoom}，则立即触发随机传送机制。</p>
  *
- * @version 2.0
+ * @version 4.0
  */
 public class GoCommand implements CommandHandler {
 
     /**
-     * 执行房间移动逻辑。
+     * 执行房间移动与传送触发逻辑。
      *
      * @param game 当前游戏主控对象
      * @param command 包含目标方向参数的 {@code go} 命令
@@ -28,15 +30,25 @@ public class GoCommand implements CommandHandler {
             return false;
         }
 
+        Player player = game.getPlayer();
         String direction = command.getSecondWord();
-        Room nextRoom = game.getCurrentRoom().getExit(direction);
+        Room nextRoom = player.getCurrentRoom().getExit(direction);
 
         if (nextRoom == null) {
             System.out.println("There is no door!");
-        } else {
-            game.setCurrentRoom(nextRoom);
-            System.out.println(game.getCurrentRoom().getLongDescription());
+            return false;
         }
+
+        // 若进入传送房间，则随机传送到其他目标房间
+        if (nextRoom instanceof TransporterRoom) {
+            TransporterRoom transporter = (TransporterRoom) nextRoom;
+            System.out.println("You entered " + transporter.getShortDescription() + "!");
+            System.out.println("A flash of light surrounds you... You have been teleported!");
+            nextRoom = transporter.getRandomDestination();
+        }
+
+        player.moveTo(nextRoom);
+        System.out.println(player.getCurrentRoom().getLongDescription());
         return false;
     }
 }
