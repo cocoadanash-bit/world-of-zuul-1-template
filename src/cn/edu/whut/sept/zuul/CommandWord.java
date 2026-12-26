@@ -3,17 +3,26 @@ package cn.edu.whut.sept.zuul;
 /**
  * 定义游戏支持的所有命令词枚举。
  *
- * <p>通过将命令关键字与对应的用户输入字符串绑定在枚举中，使游戏核心逻辑与
- * 具体自然语言文本解耦；新增命令时只需在此添加枚举项并在 {@link Game} 中注册对应处理器。</p>
+ * <p>通过将命令关键字与用户输入字符串封装在枚举中，实现命令文本与游戏核心逻辑解耦。</p>
  *
  * @author Michael Kölling and David J. Barnes
- * @version 3.0
+ * @version 4.0
  */
 public enum CommandWord {
     /** 向指定方向移动。 */
     GO("go"),
     /** 查看当前房间的详细信息及所有物品。 */
     LOOK("look"),
+    /** 沿历史路径回退到上一个房间。 */
+    BACK("back"),
+    /** 拾取当前房间中的指定物品。 */
+    TAKE("take"),
+    /** 丢弃随身携带的指定物品或全部物品。 */
+    DROP("drop"),
+    /** 查看当前房间与玩家随身携带的所有物品及总重量。 */
+    ITEMS("items"),
+    /** 食用物品（如魔法饼干 {@code eat cookie}）。 */
+    EAT("eat"),
     /** 退出当前游戏。 */
     QUIT("quit"),
     /** 查看帮助信息与可用命令列表。 */

@@ -6,9 +6,9 @@ import cn.edu.whut.sept.zuul.Game;
 /**
  * 处理 {@code look} 查看指令的命令处理器。
  *
- * <p>向玩家重新展示当前所在房间的完整描述、所有可用出口以及房间内的全部物品信息。</p>
+ * <p>向玩家展示当前所在房间的完整描述、出口及室内全部物品信息。</p>
  *
- * @version 3.0
+ * @version 4.0
  */
 public class LookCommand implements CommandHandler {
 
@@ -21,7 +21,7 @@ public class LookCommand implements CommandHandler {
      */
     @Override
     public boolean execute(Game game, Command command) {
-        System.out.println(game.getCurrentRoom().getLongDescription());
+        System.out.println(game.getPlayer().getCurrentRoom().getLongDescription());
         return false;
     }
 }

@@ -1,37 +1,69 @@
 package cn.edu.whut.sept.zuul;
 
+import cn.edu.whut.sept.zuul.command.BackCommand;
 import cn.edu.whut.sept.zuul.command.CommandHandler;
+import cn.edu.whut.sept.zuul.command.DropCommand;
+import cn.edu.whut.sept.zuul.command.EatCommand;
 import cn.edu.whut.sept.zuul.command.GoCommand;
 import cn.edu.whut.sept.zuul.command.HelpCommand;
+import cn.edu.whut.sept.zuul.command.ItemsCommand;
 import cn.edu.whut.sept.zuul.command.LookCommand;
 import cn.edu.whut.sept.zuul.command.QuitCommand;
+import cn.edu.whut.sept.zuul.command.TakeCommand;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * “World of Zuul”应用程序的主控类。
  *
- * <p>本版本在命令模式重构基础上引入 {@link Item} 物品系统与 {@code look} 指令，
- * 支持房间存放任意数量物品并展示物品详情。</p>
+ * <p>本版本完成了架构重构与核心功能扩展：
+ * <ul>
+ *   <li>通过 {@link CommandWord} 枚举与 {@link CommandHandler} 注册表解耦命令分发；</li>
+ *   <li>引入独立 {@link Player} 类管理玩家位置、多步回退历史栈与背包负重；</li>
+ *   <li>新增 {@link Item} 物品系统、魔法饼干与 {@link TransporterRoom} 随机传送房间。</li>
+ * </ul></p>
  *
  * @author Michael Kölling and David J. Barnes
- * @version 3.0
+ * @version 4.0
  */
 public class Game {
+    /** 玩家默认最大负重上限（单位：克）。 */
+    public static final int DEFAULT_MAX_WEIGHT = 1000;
+
     /** 用于读取和解析用户终端输入的解析器。 */
     private final Parser parser;
 
     /** 存储“命令词枚举 -> 命令处理器”的映射表。 */
     private final Map<CommandWord, CommandHandler> commandHandlers;
 
-    /** 记录玩家当前所在的房间。 */
-    private Room currentRoom;
+    /** 玩家对象，封装位置、背包、负重与回退历史。 */
+    private Player player;
+
+    /** 记录迷宫中所有普通房间的列表。 */
+    private List<Room> normalRooms;
+
+    /** 随机数生成器，用于随机放置魔法饼干与驱动传送房间。 */
+    private final Random random;
 
     /**
-     * 创建游戏实例，初始化房间地图、物品布置、命令解析器与命令处理器注册表。
+     * 使用默认随机源创建游戏实例。
      */
     public Game() {
+        this(new Random());
+    }
+
+    /**
+     * 使用指定随机源创建游戏实例（便于单元测试复现确定性场景）。
+     *
+     * @param random 随机数生成器
+     */
+    public Game(Random random) {
+        this.random = (random == null) ? new Random() : random;
         this.parser = new Parser();
         this.commandHandlers = new EnumMap<>(CommandWord.class);
         createRooms();
@@ -45,11 +77,16 @@ public class Game {
         commandHandlers.put(CommandWord.HELP, new HelpCommand());
         commandHandlers.put(CommandWord.GO, new GoCommand());
         commandHandlers.put(CommandWord.LOOK, new LookCommand());
+        commandHandlers.put(CommandWord.BACK, new BackCommand());
+        commandHandlers.put(CommandWord.TAKE, new TakeCommand());
+        commandHandlers.put(CommandWord.DROP, new DropCommand());
+        commandHandlers.put(CommandWord.ITEMS, new ItemsCommand());
+        commandHandlers.put(CommandWord.EAT, new EatCommand());
         commandHandlers.put(CommandWord.QUIT, new QuitCommand());
     }
 
     /**
-     * 创建所有房间对象、连接各房间出口并在房间内布置初始物品。
+     * 创建所有房间（含随机传送房间）、连接出口、布置初始物品与魔法饼干，并初始化玩家。
      */
     private void createRooms() {
         Room outside = new Room("outside the main entrance of the university");
@@ -57,6 +94,13 @@ public class Game {
         Room pub = new Room("in the campus pub");
         Room lab = new Room("in a computing lab");
         Room office = new Room("in the computing admin office");
+
+        normalRooms = Arrays.asList(outside, theater, pub, lab, office);
+        TransporterRoom transporter = new TransporterRoom(
+                "in a mysterious magic transporter chamber",
+                normalRooms,
+                random
+        );
 
         // 初始化房间出口
         outside.setExit("east", theater);
@@ -70,8 +114,9 @@ public class Game {
         lab.setExit("east", office);
 
         office.setExit("west", lab);
+        office.setExit("south", transporter);
 
-        // 为各房间布置可交互物品
+        // 为各房间布置初始物品
         outside.addItem(new Item("map", "a weathered campus map", 100));
         theater.addItem(new Item("notebook", "a thick software engineering notebook", 450));
         pub.addItem(new Item("mug", "a heavy ceramic coffee mug", 350));
@@ -79,7 +124,13 @@ public class Game {
         lab.addItem(new Item("manual", "a Java programming manual", 800));
         office.addItem(new Item("key", "a brass master key", 80));
 
-        currentRoom = outside;
+        // 在随机房间中放置魔法饼干（eat cookie 后增加负重能力）
+        List<Room> cookieCandidates = Arrays.asList(theater, pub, lab, office);
+        Room cookieRoom = cookieCandidates.get(random.nextInt(cookieCandidates.size()));
+        cookieRoom.addItem(new Item("cookie", "a glowing magic cookie that boosts max weight", 50));
+
+        // 初始化玩家起点与默认最大负重
+        player = new Player("Explorer", outside, DEFAULT_MAX_WEIGHT);
     }
 
     /**
@@ -102,10 +153,12 @@ public class Game {
     private void printWelcome() {
         System.out.println();
         System.out.println("Welcome to the World of Zuul!");
-        System.out.println("World of Zuul is a new, incredibly boring adventure game.");
+        System.out.println("World of Zuul is an enhanced text adventure game.");
+        System.out.println("Player: " + player.getName()
+                + " | Max carrying weight: " + player.getMaxWeight());
         System.out.println("Type '" + CommandWord.HELP + "' if you need help.");
         System.out.println();
-        System.out.println(currentRoom.getLongDescription());
+        System.out.println(player.getCurrentRoom().getLongDescription());
     }
 
     /**
@@ -129,21 +182,39 @@ public class Game {
     }
 
     /**
+     * 获取当前游戏中的玩家对象。
+     *
+     * @return {@link Player} 实例
+     */
+    public Player getPlayer() {
+        return player;
+    }
+
+    /**
      * 获取玩家当前所在的房间。
      *
      * @return 当前 {@link Room} 对象
      */
     public Room getCurrentRoom() {
-        return currentRoom;
+        return player.getCurrentRoom();
     }
 
     /**
-     * 更新玩家当前所在的房间。
+     * 获取所有普通房间的只读列表。
      *
-     * @param currentRoom 新的当前 {@link Room} 对象
+     * @return 普通房间列表
      */
-    public void setCurrentRoom(Room currentRoom) {
-        this.currentRoom = currentRoom;
+    public List<Room> getNormalRooms() {
+        return Collections.unmodifiableList(normalRooms);
+    }
+
+    /**
+     * 获取命令解析器实例。
+     *
+     * @return {@link Parser} 实例
+     */
+    public Parser getParser() {
+        return parser;
     }
 
     /**
