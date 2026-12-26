@@ -1,0 +1,50 @@
+name: Java Build and Unit Tests
+
+on:
+  push:
+    branches: [master, "**"]
+  pull_request:
+    branches: [master]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download JUnit 5 Console Standalone
+        run: |
+          mkdir -p lib
+          curl -sSL -o lib/junit-platform-console-standalone.jar \
+            https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/1.10.2/junit-platform-console-standalone-1.10.2.jar
+
+      - name: Compile main sources
+        run: |
+          mkdir -p out/main
+          javac -encoding UTF-8 -d out/main $(find src -name "*.java")
+
+      - name: Compile test sources
+        run: |
+          mkdir -p out/test
+          javac -encoding UTF-8 -cp out/main:lib/junit-platform-console-standalone.jar \
+            -d out/test $(find test -name "*.java")
+
+      - name: Run JUnit 5 unit tests
+        run: |
+          java -jar lib/junit-platform-console-standalone.jar \
+            execute \
+            --class-path out/main:out/test \
+            --scan-class-path \
+            --details=tree
+
+      - name: Smoke test game CLI
+        run: |
+          printf "help\nlook\ntake map\ngo south\nitems\nback\nquit\n" \
+            | java -cp out/main cn.edu.whut.sept.zuul.Main
